@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>إدارة سيشن تصوير العرايس</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; background: #f0f4f8; color: #1e293b; padding-bottom: 75px; }
+  .header { background: #1e3a8a; color: #fff; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+  .header h1 { margin: 0; font-size: 17px; }
+  .badge-role { background: #fbbf24; color: #1e3a8a; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; display: inline-block; margin-top: 4px; }
+  .btn-logout { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: bold; }
+  .container { max-width: 640px; margin: 0 auto; padding: 14px; }
+  .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-box { background: #fff; border-radius: 14px; padding: 14px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-top: 4px solid #1e3a8a; }
+  .stat-box.green { border-top-color: #16a34a; }
+  .stat-num { font-size: 26px; font-weight: bold; color: #1e3a8a; margin: 4px 0; }
+  .stat-box.green .stat-num { color: #16a34a; }
+  .stat-label { font-size: 12px; color: #64748b; }
+  input, select, button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 15px; }
+  button.primary { background: #1e3a8a; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+  button.success { background: #16a34a; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 8px 12px; width: auto; font-size: 13px; }
+  button.warning { background: #d97706; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 6px 10px; width: auto; font-size: 12px; }
+  button.danger { background: #dc2626; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 6px 10px; width: auto; font-size: 12px; }
+  .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; display: flex; border-top: 1px solid #e2e8f0; z-index: 100; box-shadow: 0 -2px 6px rgba(0,0,0,0.05); }
+  .nav-item { flex: 1; padding: 11px 2px; text-align: center; font-size: 11px; font-weight: bold; color: #64748b; cursor: pointer; border: none; background: none; margin: 0; border-radius: 0; }
+  .nav-item.active { color: #1e3a8a; border-top: 3px solid #1e3a8a; background: #f8fafc; }
+  .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
+  .list-item:last-child { border-bottom: none; }
+  .pill { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; display: inline-block; }
+  .pill-bonus { background: #dcfce7; color: #166534; }
+  .pill-paid { background: #e0e7ff; color: #1e40af; }
+  .pill-wait { background: #fef3c7; color: #92400e; }
+  .pill-in { background: #dcfce7; color: #15803d; }
+  .pill-out { background: #f1f5f9; color: #475569; }
+  .hidden { display: none !important; }
+  .login-screen { max-width: 400px; margin: 50px auto; padding: 16px; }
+  .log-meta { font-size: 11px; color: #64748b; margin-top: 4px; }
+  .filter-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .filter-row select, .filter-row input { margin-top: 0; padding: 9px; font-size: 13px; }
+  .sec-row { background: #f8fafc; padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #e2e8f0; }
+  .autocomplete-box { position: relative; }
+  .suggestions-list { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #cbd5e1; border-top: none; border-radius: 0 0 10px 10px; max-height: 180px; overflow-y: auto; z-index: 50; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+  .suggestion-item { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .suggestion-item:hover { background: #eff6ff; }
+</style>
+</head>
+<body>
+
+<!-- شاشة تسجيل الدخول -->
+<div id="loginScreen" class="login-screen">
+  <div class="card">
+    <h2 style="text-align:center; color:#1e3a8a; margin-top:0;">📸 نظام سيشن العرايس</h2>
+    <p style="text-align:center; font-size:13px; color:#64748b;">اختر الحساب وأدخل كلمة المرور</p>
+    <label style="font-size:13px; font-weight:bold;">المستخدم:</label>
+    <select id="loginUser">
+      <option value="admin">صاحب المكان (Admin)</option>
+      <option value="user1">موظف البوابة 1 (User 1)</option>
+      <option value="user2">موظف البوابة 2 (User 2)</option>
+    </select>
+    <label style="font-size:13px; font-weight:bold; display:block; margin-top:10px;">كلمة المرور:</label>
+    <input type="password" id="loginPass" value="" autocomplete="new-password" placeholder="أدخل كلمة المرور">
+    <button class="primary" style="margin-top:16px;" onclick="doLogin()">دخول للتطبيق</button>
+  </div>
+</div>
+
+<!-- واجهة التطبيق الرئيسية -->
+<div id="mainApp" class="hidden">
+  <div class="header">
+    <div>
+      <h1>سيشن تصوير العرايس</h1>
+      <span id="roleBadge" class="badge-role">Admin</span>
+    </div>
+    <button class="btn-logout" onclick="doLogout()">تبديل المستخدم</button>
+  </div>
+
+  <div class="container">
+    <!-- تبويب 1: تسجيل الدخول والخروج (متاح لليوزر والأدمن) -->
+    <div id="tabGate">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0; font-size:16px; color:#1e3a8a;">➕ تسجيل دخول فرح جديد</h3>
+        
+        <label style="font-size:13px; font-weight:bold; color:#1e3a8a;">🔍 بحث سريع عن مصور مسجل (بالاسم أو الرقم):</label>
+        <div class="autocomplete-box">
+          <input type="text" id="quickSearchInput" placeholder="اكتب أول حرفين من الاسم أو جزء من الرقم..." oninput="showQuickSuggestions()" onfocus="showQuickSuggestions()">
+          <div id="quickSuggestions" class="suggestions-list hidden"></div>
+        </div>
+
+        <label style="font-size:13px; font-weight:bold; display:block; margin-top:10px;">رقم هاتف المصور:</label>
+        <input type="tel" id="inPhone" placeholder="مثال: 01012345678" oninput="checkPhotographer()">
+        
+        <label style="font-size:13px; font-weight:bold; display:block; margin-top:8px;">اسم المصور:</label>
+        <input type="text" id="inName" placeholder="يظهر تلقائياً أو اكتبه للمصور الجديد">
+        
+        <div id="bonusPreview" style="margin-top:8px; padding:10px; border-radius:8px; background:#f8fafc; font-size:13px; font-weight:bold; text-align:center;">
+          أدخل رقم الهاتف أو اختر مصوراً لمعرفة حالة الدخول
+        </div>
+        
+        <label style="font-size:13px; font-weight:bold; display:block; margin-top:8px;">اسم العروسين / كود الفرح:</label>
+        <input type="text" id="inCouple" placeholder="مثال: سارة ومحمد (فترة مسائية)">
+        
+        <button class="primary" style="margin-top:12px;" onclick="addEntry()">تأكيد دخول المصور</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:16px;">🟢 المتواجدون حالياً (لتسجيل الخروج)</h3>
+          <span id="gateActiveCount" class="pill pill-in">0 متواجد</span>
+        </div>
+        <div id="liveList"></div>
+      </div>
+    </div>
+
+    <!-- تبويب 2: سجل كل الحركات والتقارير (خاص بالأدمن فقط) -->
+    <div id="tabAdminLogs" class="hidden">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">الأفراح داخل المكان الآن</div>
+          <div class="stat-num" id="statActiveWeddings">0</div>
+        </div>
+        <div class="stat-box green">
+          <div class="stat-label">المصورون المتواجدون الآن</div>
+          <div class="stat-num" id="statActivePhotogs">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px 0; font-size:16px; color:#1e3a8a;">📊 ملخص الشهر الحالي</h3>
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:6px;">
+          <span>إجمالي أفراح الشهر:</span><strong id="statMonthTotal">0</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:6px;">
+          <span>أفراح البونص (الهدايا):</span><strong id="statMonthBonus" style="color:#16a34a;">0</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:15px; border-top:1px solid #eee; padding-top:8px;">
+          <span>إجمالي الإيرادات:</span><strong id="statMonthRev" style="color:#1e3a8a;">0 ج.م</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px 0; font-size:16px; color:#1e3a8a;">📜 سجل جميع الحركات (دخول وخروج ومن سجلها)</h3>
+        <div class="filter-row">
+          <input type="text" id="logSearch" placeholder="بحث بالمصور أو العروسين..." oninput="renderAdminLogs()">
+          <select id="logFilterStatus" onchange="renderAdminLogs()" style="max-width:130px;">
+            <option value="all">كل الحالات</option>
+            <option value="موجود">موجود الآن</option>
+            <option value="خرج">خرج</option>
+            <option value="bonus">بونص فقط</option>
+          </select>
+        </div>
+        <div id="allLogsList"></div>
+      </div>
+    </div>
+
+    <!-- تبويب 3: إدارة قاعدة المصورين والبونصات (خاص بالأدمن فقط) -->
+    <div id="tabAdminBonuses" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0; font-size:16px; color:#1e3a8a;">➕ إضافة أو تعديل بيانات مصور</h3>
+        <div class="sec-row" style="margin-bottom:0;">
+          <input type="tel" id="adminPhotogPhone" placeholder="رقم هاتف المصور (مثال: 010xxxxxxxx)">
+          <input type="text" id="adminPhotogName" placeholder="اسم المصور بالكامل">
+          <button class="primary" onclick="savePhotographerByAdmin()">حفظ بيانات المصور</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 10px 0; font-size:16px; color:#1e3a8a;">🎁 قاعدة المصورين والبونصات المستحقة</h3>
+        <input type="text" id="searchPhotog" placeholder="بحث بالاسم أو رقم الهاتف..." oninput="renderBonuses()">
+        <div id="bonusesList" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- تبويب 4: إعدادات الأمان وتغيير كلمات المرور (خاص بالأدمن فقط) -->
+    <div id="tabAdminSecurity" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 6px 0; font-size:16px; color:#1e3a8a;">🔒 إدارة كلمات المرور والصلاحيات</h3>
+        <p style="font-size:12px; color:#64748b; margin-top:0;">جميع كلمات المرور مخفية (••••) ولا تظهر لأي مستخدم.</p>
+
+        <div class="sec-row">
+          <strong>👑 حساب صاحب المكان (Admin)</strong>
+          <input type="password" id="newPassAdmin" autocomplete="new-password" placeholder="أدخل كلمة مرور جديدة للأدمن">
+          <input type="password" id="confirmPassAdmin" autocomplete="new-password" placeholder="تأكيد كلمة مرور الأدمن">
+          <button class="primary" onclick="updatePassword('admin', 'newPassAdmin', 'confirmPassAdmin')">حفظ كلمة مرور الأدمن</button>
+        </div>
+
+        <div class="sec-row">
+          <strong>🚪 حساب موظف البوابة 1 (User 1)</strong>
+          <input type="password" id="newPassUser1" autocomplete="new-password" placeholder="أدخل كلمة مرور جديدة لموظف 1">
+          <input type="password" id="confirmPassUser1" autocomplete="new-password" placeholder="تأكيد كلمة مرور موظف 1">
+          <button class="primary" onclick="updatePassword('user1', 'newPassUser1', 'confirmPassUser1')">حفظ كلمة مرور موظف 1</button>
+        </div>
+
+        <div class="sec-row" style="margin-bottom:0;">
+          <strong>🚪 حساب موظف البوابة 2 (User 2)</strong>
+          <input type="password" id="newPassUser2" autocomplete="new-password" placeholder="أدخل كلمة مرور جديدة لموظف 2">
+          <input type="password" id="confirmPassUser2" autocomplete="new-password" placeholder="تأكيد كلمة مرور موظف 2">
+          <button class="primary" onclick="updatePassword('user2', 'newPassUser2', 'confirmPassUser2')">حفظ كلمة مرور موظف 2</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- شريط التنقل السفلي (خاص بالأدمن فقط) -->
+  <div id="adminNavBar" class="nav-bar hidden">
+    <button class="nav-item active" onclick="switchTab('Gate', this)">🚪 البوابة</button>
+    <button class="nav-item" onclick="switchTab('AdminLogs', this)">📜 الحركات</button>
+    <button class="nav-item" onclick="switchTab('AdminBonuses', this)">🎁 المصورون والبونص</button>
+    <button class="nav-item" onclick="switchTab('AdminSecurity', this)">🔒 كلمات المرور</button>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_USERS = {
+    admin: { name: "صاحب المكان (Admin)", role: "Admin", pass: "1234" },
+    user1: { name: "موظف البوابة 1", role: "User", pass: "1234" },
+    user2: { name: "موظف البوابة 2", role: "User", pass: "1234" }
+  };
+
+  let usersStore = JSON.parse(localStorage.getItem("sessionAppUsers_v4")) || DEFAULT_USERS;
+  let currentUser = null;
+
+  let db = JSON.parse(localStorage.getItem("sessionAppDB_v4")) || {
+    photographers: {
+      "01012345678": "أحمد محمود",
+      "01198765432": "كريم علي",
+      "01233445566": "ياسمين عادل"
+    },
+    entries: [
+      {
+        id: 1,
+        date: new Date().toISOString().slice(0,10),
+        timeIn: "01:15 م",
+        timeOut: "03:00 م",
+        phone: "01012345678",
+        couple: "سارة ومحمد",
+        status: "خرج",
+        fee: 1000,
+        isBonus: false,
+        inBy: "موظف البوابة 1",
+        outBy: "موظف البوابة 1"
+      },
+      {
+        id: 2,
+        date: new Date().toISOString().slice(0,10),
+        timeIn: "04:00 م",
+        timeOut: "05:45 م",
+        phone: "01012345678",
+        couple: "ندى وعمر",
+        status: "خرج",
+        fee: 1000,
+        isBonus: false,
+        inBy: "موظف البوابة 2",
+        outBy: "موظف البوابة 2"
+      },
+      {
+        id: 3,
+        date: new Date().toISOString().slice(0,10),
+        timeIn: "06:30 م",
+        timeOut: "-",
+        phone: "01012345678",
+        couple: "نور وطارق",
+        status: "موجود",
+        fee: 1000,
+        isBonus: false,
+        inBy: "موظف البوابة 1",
+        outBy: "-"
+      },
+      {
+        id: 4,
+        date: new Date().toISOString().slice(0,10),
+        timeIn: "07:10 م",
+        timeOut: "-",
+        phone: "01198765432",
+        couple: "مريم ويوسف",
+        status: "موجود",
+        fee: 1000,
+        isBonus: false,
+        inBy: "موظف البوابة 2",
+        outBy: "-"
+      }
+    ]
+  };
+
+  function saveDB() {
+    localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
+  }
+
+  function saveUsers() {
+    localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
+  }
+
+  function getNowTime() {
+    return new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  document.addEventListener("click", function(e) {
+    if (!e.target.closest(".autocomplete-box")) {
+      document.getElementById("quickSuggestions").classList.add("hidden");
+    }
+  });
+
+  function showQuickSuggestions() {
+    const q = document.getElementById("quickSearchInput").value.trim();
+    const box = document.getElementById("quickSuggestions");
+    const phones = Object.keys(db.photographers);
+    
+    const matches = phones.filter(p => p.includes(q) || db.photographers[p].includes(q));
+    if (matches.length === 0) {
+      box.innerHTML = `<div class="suggestion-item" style="color:#94a3b8; justify-content:center;">لا يوجد مصور مطابق — أدخل بياناته بالأسفل</div>`;
+    } else {
+      box.innerHTML = matches.map(p => `
+        <div class="suggestion-item" onclick="selectPhotographer('${p}')">
+          <strong>${db.photographers[p]}</strong>
+          <span style="color:#64748b; font-size:13px;">${p}</span>
+        </div>
+      `).join("");
+    }
+    box.classList.remove("hidden");
+  }
+
+  function selectPhotographer(phone) {
+    document.getElementById("inPhone").value = phone;
+    document.getElementById("inName").value = db.photographers[phone] || "";
+    document.getElementById("quickSearchInput").value = "";
+    document.getElementById("quickSuggestions").classList.add("hidden");
+    checkPhotographer();
+  }
+
+  function doLogin() {
+    const uKey = document.getElementById("loginUser").value;
+    const passInput = document.getElementById("loginPass");
+    const pass = passInput.value;
+
+    if (usersStore[uKey] && usersStore[uKey].pass === pass) {
+      currentUser = { key: uKey, name: usersStore[uKey].name, role: usersStore[uKey].role };
+      passInput.value = "";
+      document.getElementById("loginScreen").classList.add("hidden");
+      document.getElementById("mainApp").classList.remove("hidden");
+      document.getElementById("roleBadge").innerText = currentUser.name;
+
+      ["Gate", "AdminLogs", "AdminBonuses", "AdminSecurity"].forEach(t => document.getElementById("tab" + t).classList.add("hidden"));
+
+      if (currentUser.role === "Admin") {
+        document.getElementById("adminNavBar").classList.remove("hidden");
+        switchTab("AdminLogs", document.querySelectorAll(".nav-item")[1]);
+      } else {
+        document.getElementById("adminNavBar").classList.add("hidden");
+        document.getElementById("tabGate").classList.remove("hidden");
+      }
+      refreshAll();
+    } else {
+      passInput.value = "";
+      alert("كلمة المرور غير صحيحة");
+    }
+  }
+
+  function doLogout() {
+    currentUser = null;
+    document.getElementById("loginPass").value = "";
+    document.getElementById("mainApp").classList.add("hidden");
+    document.getElementById("loginScreen").classList.remove("hidden");
+  }
+
+  function switchTab(tabName, btn) {
+    if (currentUser.role !== "Admin" && tabName !== "Gate") return;
+    ["Gate", "AdminLogs", "AdminBonuses", "AdminSecurity"].forEach(t => document.getElementById("tab" + t).classList.add("hidden"));
+    document.getElementById("tab" + tabName).classList.remove("hidden");
+    document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+    refreshAll();
+  }
+
+  function updatePassword(targetKey, inputId, confirmId) {
+    if (!currentUser || currentUser.role !== "Admin") return;
+    const p1 = document.getElementById(inputId).value.trim();
+    const p2 = document.getElementById(confirmId).value.trim();
+
+    if (!p1 || p1.length < 4) {
+      alert("يجب أن تكون كلمة المرور 4 أحرف أو أرقام على الأقل");
+      return;
+    }
+    if (p1 !== p2) {
+      alert("كلمتا المرور غير متطابقتين، يرجى التأكد");
+      return;
+    }
+
+    usersStore[targetKey].pass = p1;
+    saveUsers();
+    document.getElementById(inputId).value = "";
+    document.getElementById(confirmId).value = "";
+    alert("تم تغيير كلمة المرور بنجاح وحفظها بشكل مخفي وآمن!");
+  }
+
+  function savePhotographerByAdmin() {
+    if (!currentUser || currentUser.role !== "Admin") return;
+    const ph = document.getElementById("adminPhotogPhone").value.trim();
+    const nm = document.getElementById("adminPhotogName").value.trim();
+    if (!ph || !nm) {
+      alert("يرجى إدخال رقم الهاتف واسم المصور");
+      return;
+    }
+    db.photographers[ph] = nm;
+    saveDB();
+    document.getElementById("adminPhotogPhone").value = "";
+    document.getElementById("adminPhotogName").value = "";
+    alert("تم حفظ بيانات المصور بنجاح!");
+    renderBonuses();
+  }
+
+  function editPhotographerPrompt(phone) {
+    if (!currentUser || currentUser.role !== "Admin") return;
+    document.getElementById("adminPhotogPhone").value = phone;
+    document.getElementById("adminPhotogName").value = db.photographers[phone] || "";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function checkPhotographer() {
+    const phone = document.getElementById("inPhone").value.trim();
+    const nameInput = document.getElementById("inName");
+    const preview = document.getElementById("bonusPreview");
+    if (!phone) {
+      preview.innerText = "أدخل رقم الهاتف أو اختر مصوراً لمعرفة حالة الدخول";
+      preview.style.background = "#f8fafc";
+      return;
+    }
+    if (db.photographers[phone]) {
+      nameInput.value = db.photographers[phone];
+    }
+    const count = db.entries.filter(e => e.phone === phone).length;
+    const nextNum = count + 1;
+    if (nextNum % 4 === 0) {
+      preview.innerHTML = `🎉 هذا الفرح رقم (${nextNum}) للمصور — <span style="color:#16a34a;">بونص مجاني (0 ج.م)</span>`;
+      preview.style.background = "#dcfce7";
+    } else {
+      const rem = 4 - (nextNum % 4);
+      preview.innerHTML = `فرح رقم (${nextNum}) — المطلوب: <strong>1000 ج.م</strong> (متبقي ${rem} على البونص)`;
+      preview.style.background = "#e0e7ff";
+    }
+  }
+
+  function addEntry() {
+    const phone = document.getElementById("inPhone").value.trim();
+    const name = document.getElementById("inName").value.trim();
+    const couple = document.getElementById("inCouple").value.trim();
+    if (!phone || !name || !couple) {
+      alert("يرجى إكمال رقم الهاتف واسم المصور واسم العروسين");
+      return;
+    }
+    db.photographers[phone] = name;
+    const prevCount = db.entries.filter(e => e.phone === phone).length;
+    const isBonus = ((prevCount + 1) % 4 === 0);
+    db.entries.unshift({
+      id: Date.now(),
+      date: new Date().toISOString().slice(0,10),
+      timeIn: getNowTime(),
+      timeOut: "-",
+      phone,
+      couple,
+      status: "موجود",
+      fee: isBonus ? 0 : 1000,
+      isBonus,
+      inBy: currentUser.name,
+      outBy: "-"
+    });
+    saveDB();
+    document.getElementById("inPhone").value = "";
+    document.getElementById("inName").value = "";
+    document.getElementById("inCouple").value = "";
+    checkPhotographer();
+    alert(isBonus ? "تم تسجيل الدخول بنجاح (فرح بونص مجاني 0 ج.م)!" : "تم تسجيل الدخول بنجاح (1000 ج.م)!");
+    refreshAll();
+  }
+
+  function checkoutEntry(id) {
+    const item = db.entries.find(e => e.id === id);
+    if (item && item.status === "موجود") {
+      item.status = "خرج";
+      item.timeOut = getNowTime();
+      item.outBy = currentUser.name;
+      saveDB();
+      refreshAll();
+    }
+  }
+
+  function deleteEntry(id) {
+    if (currentUser.role !== "Admin") return;
+    if (confirm("هل أنت متأكد من حذف هذه الحركة نهائياً؟")) {
+      db.entries = db.entries.filter(e => e.id !== id);
+      saveDB();
+      refreshAll();
+    }
+  }
+
+  function refreshAll() {
+    const active = db.entries.filter(e => e.status === "موجود");
+    document.getElementById("gateActiveCount").innerText = active.length + " متواجد";
+
+    const liveDiv = document.getElementById("liveList");
+    if (active.length === 0) {
+      liveDiv.innerHTML = `<p style="text-align:center; color:#94a3b8; font-size:14px;">لا يوجد مصورون داخل المكان حالياً</p>`;
+    } else {
+      liveDiv.innerHTML = active.map(e => `
+        <div class="list-item">
+          <div>
+            <strong>${db.photographers[e.phone] || e.phone}</strong> <span style="font-size:12px; color:#64748b;">(${e.phone})</span><br>
+            <span style="font-size:13px;">عروسين: ${e.couple} • دخول: ${e.timeIn}</span>
+            <span class="pill ${e.isBonus ? 'pill-bonus' : 'pill-paid'}">${e.isBonus ? 'بونص 0 ج' : '1000 ج'}</span>
+          </div>
+          <div>
+            <button class="success" onclick="checkoutEntry(${e.id})">تسجيل خروج</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    if (currentUser.role === "Admin") {
+      const uniquePhotogs = new Set(active.map(e => e.phone));
+      document.getElementById("statActiveWeddings").innerText = active.length;
+      document.getElementById("statActivePhotogs").innerText = uniquePhotogs.size;
+
+      const curMonth = new Date().toISOString().slice(0,7);
+      const monthEntries = db.entries.filter(e => e.date.startsWith(curMonth));
+      document.getElementById("statMonthTotal").innerText = monthEntries.length;
+      document.getElementById("statMonthBonus").innerText = monthEntries.filter(e => e.isBonus).length;
+      document.getElementById("statMonthRev").innerText = monthEntries.reduce((s, e) => s + e.fee, 0).toLocaleString() + " ج.م";
+
+      renderAdminLogs();
+      renderBonuses();
+    }
+  }
+
+  function renderAdminLogs() {
+    if (currentUser.role !== "Admin") return;
+    const q = (document.getElementById("logSearch").value || "").trim();
+    const st = document.getElementById("logFilterStatus").value;
+    const logsDiv = document.getElementById("allLogsList");
+
+    const filtered = db.entries.filter(e => {
+      const pName = db.photographers[e.phone] || "";
+      const matchText = pName.includes(q) || e.phone.includes(q) || e.couple.includes(q);
+      if (!matchText) return false;
+      if (st === "موجود") return e.status === "موجود";
+      if (st === "خرج") return e.status === "خرج";
+      if (st === "bonus") return e.isBonus;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      logsDiv.innerHTML = `<p style="text-align:center; color:#94a3b8; font-size:14px;">لا توجد حركات مطابقة</p>`;
+      return;
+    }
+
+    logsDiv.innerHTML = filtered.map(e => `
+      <div class="list-item">
+        <div style="flex:1;">
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong>${db.photographers[e.phone] || e.phone}</strong>
+            <span style="font-size:12px; color:#64748b;">(${e.phone})</span>
+            <span class="pill ${e.status === 'موجود' ? 'pill-in' : 'pill-out'}">${e.status}</span>
+            <span class="pill ${e.isBonus ? 'pill-bonus' : 'pill-paid'}">${e.isBonus ? 'بونص 0 ج' : '1000 ج'}</span>
+          </div>
+          <div style="font-size:13px; margin-top:3px;">عروسين: <strong>${e.couple}</strong> • التاريخ: ${e.date}</div>
+          <div class="log-meta">
+            🕒 دخول: ${e.timeIn} (بواسطة: ${e.inBy}) | خروج: ${e.timeOut} ${e.outBy !== '-' ? '(بواسطة: ' + e.outBy + ')' : ''}
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px;">
+          ${e.status === 'موجود' ? `<button class="success" onclick="checkoutEntry(${e.id})">خروج</button>` : ''}
+          <button class="danger" onclick="deleteEntry(${e.id})">حذف</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function renderBonuses() {
+    if (currentUser.role !== "Admin") return;
+    const q = (document.getElementById("searchPhotog").value || "").trim();
+    const listDiv = document.getElementById("bonusesList");
+    const phones = Object.keys(db.photographers).filter(p => p.includes(q) || db.photographers[p].includes(q));
+    if (phones.length === 0) {
+      listDiv.innerHTML = `<p style="text-align:center; color:#94a3b8;">لا توجد نتائج</p>`;
+      return;
+    }
+    listDiv.innerHTML = phones.map(p => {
+      const total = db.entries.filter(e => e.phone === p).length;
+      const bonusesUsed = db.entries.filter(e => e.phone === p && e.isBonus).length;
+      const isNextBonus = ((total + 1) % 4 === 0);
+      const rem = 3 - (total % 4);
+      return `
+        <div class="list-item">
+          <div>
+            <strong>${db.photographers[p]}</strong><br>
+            <span style="font-size:12px; color:#64748b;">${p} • إجمالي الأفراح: ${total} • هدايا سابقة: ${bonusesUsed}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${isNextBonus
+              ? `<span class="pill pill-bonus">🎁 مستحق بونص الآن!</span>`
+              : `<span class="pill pill-wait">متبقي ${rem} أفراح</span>`}
+            <button class="warning" onclick="editPhotographerPrompt('${p}')">تعديل</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+</script>
+</body>
+</html>
