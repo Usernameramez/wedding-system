@@ -1,0 +1,19 @@
+{
+  "name": "نظام إدارة سيشن تصوير العرايس",
+  "short_name": "سيشن العرايس",
+  "start_url": "/wedding-system/",
+  "scope": "/wedding-system/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
