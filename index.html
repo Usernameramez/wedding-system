@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>إدارة سيشن تصوير العرايس</title>
+ <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3a8a">
 <style>
   * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
   body { margin: 0; background: #f0f4f8; color: #1e293b; padding-bottom: 75px; }
@@ -604,6 +606,15 @@
       `;
     }).join("");
   }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => console.log('التطبيق جاهز للعمل على الموبايل'))
+        .catch(err => console.log('خطأ:', err));
+    });
+  }
 </script>
 </body>
 </html>
+
