@@ -217,24 +217,12 @@
   </div>
 </div>
 
-<script type="module">
-  // 1. استدعاء مكتبات Firebase السحابية
- import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-  // 2. بيانات الاتصال بمشروعك (استبدل القيم ببياناتك الحقيقية من لوحة تحكم Firebase)
-  const firebaseConfig = {
-    apiKey: "API_KEY",
-    authDomain: "PROJECT_https://firebaseapp.com",
-    projectId: "PROJECT_ID",
-    storageBucket: "PROJECT_https://appspot.com",
-    messagingSenderId: "SENDER_ID",
-    appId: "APP_ID"
-  };
-
-  // 3. تهيئة الاتصال السحابي
-  const app = initializeApp(firebaseConfig);
-  const cloudDB = getFirestore(app);
-  const systemDocRef = doc(cloudDB, "weddingSystem", "mainData");
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // 1. مفاتيح الاتصال السحابي بقاعدة بيانات Supabase الخاصة بك
+  const SUPABASE_URL = "https://zqeihhdmizafrnugdmrh.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_Y4XgKGXcAl-coEXxxbphCw_JPGQrNdU";
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   const DEFAULT_USERS = {
     admin: { name: "صاحب المكان (Admin)", role: "Admin", pass: "1234" },
@@ -307,12 +295,14 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
     ]
   };
 
-  // دالة مزامنة البيانات بالكامل مع السحابة
+  // دالة حفظ ومزامنة البيانات مع السحابة
   async function syncToCloud() {
     localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
     localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
     try {
-      await setDoc(systemDocRef, { db, usersStore });
+      await supabaseClient
+        .from('wedding_data')
+        .upsert({ id: 1, content: { db, usersStore } });
     } catch (err) {
       console.error("خطأ في المزامنة السحابية:", err);
     }
@@ -326,26 +316,55 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
     syncToCloud();
   }
 
-  // الاستماع اللحظي لأي تحديث يحدث من أي جهاز آخر
-  onSnapshot(systemDocRef, (snapshot) => {
-    if (snapshot.exists()) {
-      const cloudData = snapshot.data();
-      if (cloudData.db) {
-        db = cloudData.db;
-        localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
+  // جلب البيانات من السحابة عند فتح التطبيق
+  async function loadFromCloud() {
+    try {
+      const { data, error } = await supabaseClient
+        .from('wedding_data')
+        .select('content')
+        .eq('id', 1)
+        .single();
+
+      if (data && data.content) {
+        if (data.content.db) {
+          db = data.content.db;
+          localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
+        }
+        if (data.content.usersStore) {
+          usersStore = data.content.usersStore;
+          localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
+        }
+        if (currentUser) refreshAll();
+      } else {
+        // رفع البيانات الأولية للسحابة عند أول تشغيل
+        await syncToCloud();
       }
-      if (cloudData.usersStore) {
-        usersStore = cloudData.usersStore;
-        localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
-      }
-      if (currentUser) {
-        refreshAll();
-      }
-    } else {
-      // رفع البيانات الأولية للسحابة عند أول تشغيل
-      syncToCloud();
+    } catch (e) {
+      console.log("جاري التهيئة الأولية للسحابة...");
     }
-  });
+  }
+
+  // الاستماع اللحظي لأي تعديل يتم من أي جهاز آخر
+  supabaseClient
+    .channel('wedding-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'wedding_data' }, (payload) => {
+      if (payload.new && payload.new.content) {
+        const cloudContent = payload.new.content;
+        if (cloudContent.db) {
+          db = cloudContent.db;
+          localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
+        }
+        if (cloudContent.usersStore) {
+          usersStore = cloudContent.usersStore;
+          localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
+        }
+        if (currentUser) refreshAll();
+      }
+    })
+    .subscribe();
+
+  // تشغيل الجلب السحابي فور فتح الصفحة
+  loadFromCloud();
 
   function getNowTime() {
     return new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
@@ -384,10 +403,13 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
     checkPhotographer();
   }
 
-  function doLogin() {
+  async function doLogin() {
     const uKey = document.getElementById("loginUser").value;
     const passInput = document.getElementById("loginPass");
     const pass = passInput.value;
+
+    // التأكد من جلب أحدث كلمات مرور من السحابة قبل التحقق
+    await loadFromCloud();
 
     if (usersStore[uKey] && usersStore[uKey].pass === pass) {
       currentUser = { key: uKey, name: usersStore[uKey].name, role: usersStore[uKey].role };
@@ -487,7 +509,7 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
     const count = db.entries.filter(e => e.phone === phone).length;
     const nextNum = count + 1;
     if (nextNum % 4 === 0) {
-           preview.innerHTML = `🎉 هذا الفرح رقم (${nextNum}) للمصور — <span style="color:#16a34a;">بونص مجاني (0 ج.م)</span>`;
+      preview.innerHTML = `🎉 هذا الفرح رقم (${nextNum}) للمصور — <span style="color:#16a34a;">بونص مجاني (0 ج.م)</span>`;
       preview.style.background = "#dcfce7";
     } else {
       const rem = 4 - (nextNum % 4);
@@ -662,22 +684,6 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
     }).join("");
   }
 
-  // ربط جميع الدوال بنافذة المتصفح لتعمل أزرار onclick مع type="module"
-  window.doLogin = doLogin;
-  window.doLogout = doLogout;
-  window.switchTab = switchTab;
-  window.updatePassword = updatePassword;
-  window.savePhotographerByAdmin = savePhotographerByAdmin;
-  window.editPhotographerPrompt = editPhotographerPrompt;
-  window.checkPhotographer = checkPhotographer;
-  window.addEntry = addEntry;
-  window.checkoutEntry = checkoutEntry;
-  window.deleteEntry = deleteEntry;
-  window.showQuickSuggestions = showQuickSuggestions;
-  window.selectPhotographer = selectPhotographer;
-  window.renderAdminLogs = renderAdminLogs;
-  window.renderBonuses = renderBonuses;
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js')
@@ -688,4 +694,5 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
 </script>
 </body>
 </html>
+
 
