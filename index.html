@@ -23,8 +23,12 @@
   .stat-label { font-size: 12px; color: #64748b; }
   input, select, button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 15px; }
   button.primary { background: #1e3a8a; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+  button.primary { background: #1e3a8a; color: #fff; border: none; font-weight: bold; cursor: pointer; }
   button.success { background: #16a34a; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 8px 12px; width: auto; font-size: 13px; }
   button.warning { background: #d97706; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 6px 10px; width: auto; font-size: 12px; }
+  button.danger { background: #dc2626; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 6px 10px; width: auto; font-size: 12px; }
+
+
   button.danger { background: #dc2626; color: #fff; border: none; font-weight: bold; cursor: pointer; padding: 6px 10px; width: auto; font-size: 12px; }
   .nav-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; display: flex; border-top: 1px solid #e2e8f0; z-index: 100; box-shadow: 0 -2px 6px rgba(0,0,0,0.05); }
   .nav-item { flex: 1; padding: 11px 2px; text-align: center; font-size: 11px; font-weight: bold; color: #64748b; cursor: pointer; border: none; background: none; margin: 0; border-radius: 0; }
@@ -198,7 +202,7 @@
           <strong>🚪 حساب موظف البوابة 2 (User 2)</strong>
           <input type="password" id="newPassUser2" autocomplete="new-password" placeholder="أدخل كلمة مرور جديدة لموظف 2">
           <input type="password" id="confirmPassUser2" autocomplete="new-password" placeholder="تأكيد كلمة مرور موظف 2">
-          <button class="primary" onclick="updatePassword('user2', 'newPassUser2', 'confirmPassUser2')">حفظ كلمة مرور موظف 2</button>
+                <button class="primary" onclick="updatePassword('user2', 'newPassUser2', 'confirmPassUser2')">حفظ كلمة مرور موظف 2</button>
         </div>
       </div>
     </div>
@@ -213,7 +217,25 @@
   </div>
 </div>
 
-<script>
+<script type="module">
+  // 1. استدعاء مكتبات Firebase السحابية
+ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  // 2. بيانات الاتصال بمشروعك (استبدل القيم ببياناتك الحقيقية من لوحة تحكم Firebase)
+  const firebaseConfig = {
+    apiKey: "API_KEY",
+    authDomain: "PROJECT_https://firebaseapp.com",
+    projectId: "PROJECT_ID",
+    storageBucket: "PROJECT_https://appspot.com",
+    messagingSenderId: "SENDER_ID",
+    appId: "APP_ID"
+  };
+
+  // 3. تهيئة الاتصال السحابي
+  const app = initializeApp(firebaseConfig);
+  const cloudDB = getFirestore(app);
+  const systemDocRef = doc(cloudDB, "weddingSystem", "mainData");
+
   const DEFAULT_USERS = {
     admin: { name: "صاحب المكان (Admin)", role: "Admin", pass: "1234" },
     user1: { name: "موظف البوابة 1", role: "User", pass: "1234" },
@@ -285,13 +307,45 @@
     ]
   };
 
-  function saveDB() {
+  // دالة مزامنة البيانات بالكامل مع السحابة
+  async function syncToCloud() {
     localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
+    localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
+    try {
+      await setDoc(systemDocRef, { db, usersStore });
+    } catch (err) {
+      console.error("خطأ في المزامنة السحابية:", err);
+    }
+  }
+
+  function saveDB() {
+    syncToCloud();
   }
 
   function saveUsers() {
-    localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
+    syncToCloud();
   }
+
+  // الاستماع اللحظي لأي تحديث يحدث من أي جهاز آخر
+  onSnapshot(systemDocRef, (snapshot) => {
+    if (snapshot.exists()) {
+      const cloudData = snapshot.data();
+      if (cloudData.db) {
+        db = cloudData.db;
+        localStorage.setItem("sessionAppDB_v4", JSON.stringify(db));
+      }
+      if (cloudData.usersStore) {
+        usersStore = cloudData.usersStore;
+        localStorage.setItem("sessionAppUsers_v4", JSON.stringify(usersStore));
+      }
+      if (currentUser) {
+        refreshAll();
+      }
+    } else {
+      // رفع البيانات الأولية للسحابة عند أول تشغيل
+      syncToCloud();
+    }
+  });
 
   function getNowTime() {
     return new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
@@ -392,7 +446,7 @@
     saveUsers();
     document.getElementById(inputId).value = "";
     document.getElementById(confirmId).value = "";
-    alert("تم تغيير كلمة المرور بنجاح وحفظها بشكل مخفي وآمن!");
+    alert("تم تغيير كلمة المرور بنجاح وحفظها سحابياً!");
   }
 
   function savePhotographerByAdmin() {
@@ -407,7 +461,7 @@
     saveDB();
     document.getElementById("adminPhotogPhone").value = "";
     document.getElementById("adminPhotogName").value = "";
-    alert("تم حفظ بيانات المصور بنجاح!");
+    alert("تم حفظ بيانات المصور سحابياً بنجاح!");
     renderBonuses();
   }
 
@@ -433,7 +487,7 @@
     const count = db.entries.filter(e => e.phone === phone).length;
     const nextNum = count + 1;
     if (nextNum % 4 === 0) {
-      preview.innerHTML = `🎉 هذا الفرح رقم (${nextNum}) للمصور — <span style="color:#16a34a;">بونص مجاني (0 ج.م)</span>`;
+           preview.innerHTML = `🎉 هذا الفرح رقم (${nextNum}) للمصور — <span style="color:#16a34a;">بونص مجاني (0 ج.م)</span>`;
       preview.style.background = "#dcfce7";
     } else {
       const rem = 4 - (nextNum % 4);
@@ -496,6 +550,7 @@
   }
 
   function refreshAll() {
+    if (!currentUser) return;
     const active = db.entries.filter(e => e.status === "موجود");
     document.getElementById("gateActiveCount").innerText = active.length + " متواجد";
 
@@ -534,7 +589,7 @@
   }
 
   function renderAdminLogs() {
-    if (currentUser.role !== "Admin") return;
+    if (!currentUser || currentUser.role !== "Admin") return;
     const q = (document.getElementById("logSearch").value || "").trim();
     const st = document.getElementById("logFilterStatus").value;
     const logsDiv = document.getElementById("allLogsList");
@@ -577,7 +632,7 @@
   }
 
   function renderBonuses() {
-    if (currentUser.role !== "Admin") return;
+    if (!currentUser || currentUser.role !== "Admin") return;
     const q = (document.getElementById("searchPhotog").value || "").trim();
     const listDiv = document.getElementById("bonusesList");
     const phones = Object.keys(db.photographers).filter(p => p.includes(q) || db.photographers[p].includes(q));
@@ -606,6 +661,22 @@
       `;
     }).join("");
   }
+
+  // ربط جميع الدوال بنافذة المتصفح لتعمل أزرار onclick مع type="module"
+  window.doLogin = doLogin;
+  window.doLogout = doLogout;
+  window.switchTab = switchTab;
+  window.updatePassword = updatePassword;
+  window.savePhotographerByAdmin = savePhotographerByAdmin;
+  window.editPhotographerPrompt = editPhotographerPrompt;
+  window.checkPhotographer = checkPhotographer;
+  window.addEntry = addEntry;
+  window.checkoutEntry = checkoutEntry;
+  window.deleteEntry = deleteEntry;
+  window.showQuickSuggestions = showQuickSuggestions;
+  window.selectPhotographer = selectPhotographer;
+  window.renderAdminLogs = renderAdminLogs;
+  window.renderBonuses = renderBonuses;
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
